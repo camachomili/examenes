@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador ASIR: Fundamentos de Hardware</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; color: #333; line-height: 1.6; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .stats { position: sticky; top: 0; background: #fff; padding: 10px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-around; font-weight: bold; z-index: 100; }
+        .question-block { margin-bottom: 25px; padding: 20px; border: 1px solid #eee; border-radius: 8px; transition: 0.3s; }
+        .question-text { font-weight: 600; margin-bottom: 15px; display: block; }
+        .option { display: block; margin: 10px 0; padding: 10px; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .option:hover { background-color: #e8f4fd; border-color: #3498db; }
+        input[type="radio"] { margin-right: 15px; transform: scale(1.2); }
+        .correct { background-color: #d4edda !important; border-color: #28a745 !important; }
+        .incorrect { background-color: #f8d7da !important; border-color: #dc3545 !important; }
+        .btn { display: block; width: 100%; padding: 15px; margin-top: 20px; border: none; border-radius: 5px; font-size: 18px; cursor: pointer; font-weight: bold; }
+        .btn-submit { background-color: #3498db; color: white; }
+        .btn-reset { background-color: #95a5a6; color: white; display: none; }
+        #result { margin-top: 20px; padding: 20px; border-radius: 8px; text-align: center; display: none; font-size: 20px; }
+        .explanation { font-size: 0.9em; color: #666; margin-top: 10px; display: none; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Examen: Fundamentos de Hardware</h1>
+    <div class="stats">
+        <span>Nota: +0.25 / -0.08</span>
+        <span id="score-display">Puntuación: --</span>
+    </div>
+
+    <form id="quiz-form">
+        <div id="questions-container"></div>
+        <button type="button" class="btn btn-submit" onclick="gradeQuiz()">Finalizar y Ver Nota</button>
+    </form>
+    
+    <div id="result"></div>
+    <button type="button" class="btn btn-reset" onclick="initQuiz()">Repetir Test (Aleatorio)</button>
+</div>
+
+<script>
+const rawQuestions = [
+    { q: "¿Cuáles son los controles de acceso más comunes?", a: ["Código de acceso.", "Bandas magnéticas.", "Biométrico.", "Todas las anteriores son correctas."], c: 3 },
+    { q: "¿Cuáles son los principales problemas que puede sufrir una señal?", a: ["Interrupción o corte de energía", "Bajo voltaje momentáneo", "Sobrevoltaje permanente", "Todas las anteriores son correctas."], c: 3 },
+    { q: "¿Qué tipos de copia de seguridad existen?", a: ["Completa – Incrementales y Parciales", "Incompleta – Incrementales y Diferenciales", "Completa – Totales y Parciales", "Completa – Incrementales y Diferenciales"], c: 3 },
+    { q: "A la hora del montaje de un equipo informático se debe tener en cuenta:", a: ["Apilar los componentes en una parte de la mesa", "Manipular la fuente de alimentación", "Si no encaja bien, forzarlo", "Evitar el polvo y la suciedad, al igual que descargarse de energía estática"], c: 3 },
+    { q: "Algunas de las ventajas de la memoria DDR4 son:", a: ["Capacidad más elevada", "Aumento hasta en un 50% el ancho de banda", "Aumento de pines a 288", "Todas son correctas."], c: 3 },
+    { q: "Algunos de los parámetros de un microprocesador hacen referencia a:", a: ["Memoria caché y tecnología de fabricación", "Velocidad del micro y velocidad del bus", "Vcore y núcleos", "Todas son correctas."], c: 3 },
+    { q: "Cuando hablamos de RAID 1, nos referimos a:", a: ["Información dividida en dos bloques", "Copia incremental entre discos", "Copia en espejo, información replicada en ambos discos.", "Ninguna es correcta."], c: 2 },
+    { q: "El bajo voltaje permanente puede causar problemas cuando:", a: ["Cae más del 90% durante más de 60 segundos.", "Cae más del 80% durante más de 50 segundos.", "Cae más del 70% durante más de 40 segundos.", "Cae más del 60% durante más de 30 segundos."], c: 0 },
+    { q: "El chasis de un equipo microinformático:", a: ["Existen cuatro formatos habituales", "Compuesto únicamente por chapa troquelada", "Existen tres formatos: Estándar, Pequeña y E-ATX.", "Todas son correctas."], c: 2 },
+    { q: "El componente que realiza operaciones aritméticas y lógicas es:", a: ["ALU.", "SoC.", "BIOS.", "DDR4."], c: 0 },
+    { q: "El aumento de la velocidad del micro por encima de la teórica es:", a: ["Hyperthreading.", "Overclocking.", "Clúster.", "PING."], c: 1 },
+    { q: "El conector de sonido Verde es para:", a: ["Salida de línea para altavoces.", "Entrada de línea para micrófono", "Entrada de línea", "Todas son correctas."], c: 0 },
+    { q: "El conector USB tiene las características:", a: ["Plug and Play que no se puede usar directamente", "Retrocompatibilidad (usarse en conectores 2.0/3.0).", "Velocidad superior a 10000 Mbps en v3.0", "Todas son correctas."], c: 1 },
+    { q: "El particionamiento MBR da lugar a la partición:", a: ["Primaria", "Extendida", "Lógica", "Todas las anteriores son correctas."], c: 3 },
+    { q: "El proceso de instalación de un procesador sería:", a: ["Liberar zócalo -> Colocar -> Fijar -> Pasta -> Disipador.", "Fijar -> Colocar disipador", "Liberar -> Colocar disipador -> Añadir ventilador", "Todas son incorrectas."], c: 0 },
+    { q: "El puerto HDMI es:", a: ["Conector externo.", "Conector USB", "Conector interno", "Conector del Front Panel"], c: 0 },
+    { q: "El puerto PCI Express:", a: ["Utilizado únicamente por discos duros", "Puede tener varios pines o enlaces, desde 1 hasta 16.", "Solo se utiliza para tarjetas gráficas", "Todas son incorrectas."], c: 1 },
+    { q: "El servidor SAN emplea un cableado:", a: ["Trenzado", "Coaxial", "De fibra óptica.", "Ninguna de las anteriores."], c: 2 },
+    { q: "El socket compuesto por una matriz de conectores para los pines es:", a: ["Socket LGA", "Socket PGA.", "Socket ML", "Socket DL"], c: 1 },
+    { q: "Tarjeta de expansión para conexión Ethernet:", a: ["Tarjeta RAID", "Tarjeta gráfica", "Tarjeta de red.", "Tarjeta capturadora"], c: 2 },
+    { q: "Las memorias sólidas (SSD):", a: ["Cuentan con partes mecánicas", "Producen mucho calor", "Son resistentes a los golpes y pesan menos.", "Tienen acceso más lento"], c: 2 },
+    { q: "Parámetros de un microprocesador:", a: ["Velocidad, Bus, Caché, Fab, Vcore, Núcleos, HT y OC.", "Tecnología de fabricación únicamente", "Solo overclocking", "Todas son incorrectas"], c: 0 },
+    { q: "Formateo que en condiciones normales no debe realizarse:", a: ["Alto nivel", "Medio nivel", "Lógico", "A bajo nivel."], c: 3 },
+    { q: "Fórmula de disponibilidad:", a: ["Uptime / (Uptime + Downtime).", "Uptime + (Uptime / Downtime)", "Uptime - (Uptime - Downtime)", "Todas son incorrectas"], c: 0 },
+    { q: "La fiabilidad:", a: ["Accesibilidad siempre en funcionamiento", "Probabilidad que indica si pueden haber fallos en un tiempo.", "Proceso para hardware solamente", "Proceso para software solamente"], c: 1 },
+    { q: "La memoria caché:", a: ["L1 es la mayor capacidad", "L3 es máxima velocidad integrada", "L2 está en el bus delantero", "Ninguna de las anteriores es correcta."], c: 3 },
+    { q: "Escritura en memoria:", a: ["Dirección en registro de datos", "Carga dirección en RDA, valor en RDD, decodifica y vuelca.", "Copia celda sin cargar dirección", "Localiza sin cargar dirección"], c: 1 },
+    { q: "Temperatura óptima en un CPD:", a: ["10 – 18 °C", "12 - 16 °C", "18 – 27 °C.", "Todas son correctas"], c: 2 },
+    { q: "Hojas de cálculo, visores, etc. son aplicaciones:", a: ["De propósito general.", "Del sistema", "De IDE", "Todas son incorrectas"], c: 0 },
+    { q: "Ventajas de UEFI sobre Legacy BIOS:", a: ["Particiones de más de 2TB.", "Menos fiable", "Gestión inestable", "Menor carga al procesador"], c: 0 },
+    { q: "Los CDs y los DVDs son:", a: ["Dispositivos ópticos.", "Dispositivos magnéticos", "Memorias flash", "Ninguna es correcta"], c: 0 },
+    { q: "Formatos más habituales de chasis:", a: ["Estándar", "Pequeño", "Extended ATX", "Todas son correctas."], c: 3 },
+    { q: "Los plugins se consideran:", a: ["Malware", "Cookies", "Aplicaciones", "Complementos o extensiones."], c: 3 },
+    { q: "Requisito principal de un CPD:", a: ["Seguridad física del local.", "Temperatura ambiente solamente", "Suministro de ciberseguridad", "Sitio propenso a accidentes"], c: 0 },
+    { q: "Los procesadores SOC:", a: ["Base de móviles", "Consumo menor a x64", "Arquitectura distinta a x86", "Todas las anteriores son correctas."], c: 3 },
+    { q: "Sistemas de archivos más utilizados:", a: ["Apple: HFS", "Windows: MBR", "Linux: EXT.", "SD: UEFI"], c: 2 },
+    { q: "Cifrado del sistema para quitar acceso:", a: ["Backdoors", "Ransomware.", "Adware", "Exploit"], c: 1 },
+    { q: "RAID 5 con 3 discos:", a: ["Paridad en disco 1", "Paridad en Disco 1 y 2", "La paridad se alterna entre los 3 discos.", "Solo backup"], c: 2 },
+    { q: "Un sistema informático formado por:", a: ["Periféricos entrada", "CPU", "Periféricos salida", "Todas son correctas."], c: 3 },
+    { q: "Imagen de un sistema operativo posee extensión:", a: [".xml", ".gtd", ".iso.", "Ninguna"], c: 2 }
+];
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+let activeQuestions = [];
+
+function initQuiz() {
+    activeQuestions = JSON.parse(JSON.stringify(rawQuestions));
+    shuffle(activeQuestions);
+    const container = document.getElementById('questions-container');
+    container.innerHTML = '';
+    document.getElementById('result').style.display = 'none';
+    document.querySelector('.btn-reset').style.display = 'none';
+    document.querySelector('.btn-submit').style.display = 'block';
+    document.getElementById('score-display').innerText = 'Puntuación: --';
+
+    activeQuestions.forEach((q, i) => {
+        const div = document.createElement('div');
+        div.className = 'question-block';
+        div.id = `qblock-${i}`;
+        
+        let optionsHtml = '';
+        const indices = [0, 1, 2, 3];
+        shuffle(indices); // Desordenar también las respuestas
+        
+        div.dataset.correctIndex = q.c;
+        
+        indices.forEach(idx => {
+            optionsHtml += `
+                <label class="option" id="label-${i}-${idx}">
+                    <input type="radio" name="q${i}" value="${idx}">
+                    ${q.a[idx]}
+                </label>
+            `;
+        });
+
+        div.innerHTML = `
+            <span class="question-text">${i + 1}. ${q.q}</span>
+            ${optionsHtml}
+            <div class="explanation" id="exp-${i}">Respuesta correcta: ${q.a[q.c]}</div>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function gradeQuiz() {
+    let correct = 0;
+    let wrong = 0;
+    let blank = 0;
+
+    activeQuestions.forEach((q, i) => {
+        const selected = document.querySelector(`input[name="q${i}"]:checked`);
+        const correctIdx = q.c;
+        const block = document.getElementById(`qblock-${i}`);
+        
+        document.getElementById(`exp-${i}`).style.display = 'block';
+        
+        if (!selected) {
+            blank++;
+            block.style.border = "2px solid #ccc";
+        } else {
+            const val = parseInt(selected.value);
+            if (val === correctIdx) {
+                correct++;
+                block.classList.add('correct');
+            } else {
+                wrong++;
+                block.classList.add('incorrect');
+                document.getElementById(`label-${i}-${val}`).style.color = 'red';
+            }
+        }
+        // Marcar siempre la correcta en verde
+        document.getElementById(`label-${i}-${correctIdx}`).classList.add('correct');
+    });
+
+    const score = (correct * 0.25) - (wrong * 0.08);
+    const score10 = (score / (activeQuestions.length * 0.25)) * 10;
+    
+    const resultDiv = document.getElementById('result');
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = `
+        <h3>Resultados:</h3>
+        <p>Aciertos: ${correct} (+${(correct*0.25).toFixed(2)})</p>
+        <p>Errores: ${wrong} (-${(wrong*0.08).toFixed(2)})</p>
+        <p>En blanco: ${blank}</p>
+        <h2 style="color: ${score10 >= 5 ? 'green' : 'red'}">Nota Final: ${score10.toFixed(2)} / 10</h2>
+    `;
+
+    document.getElementById('score-display').innerText = `Nota: ${score10.toFixed(2)}`;
+    document.querySelector('.btn-submit').style.display = 'none';
+    document.querySelector('.btn-reset').style.display = 'block';
+    window.scrollTo(0, 0);
+}
+
+initQuiz();
+</script>
+</body>
+</html>
